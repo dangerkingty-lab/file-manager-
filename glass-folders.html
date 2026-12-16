@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass Folders</title>
+<meta name="claude:search" content="A phone-friendly notes organizer with frosted glass folders. Manage folders, notes, photos and documents with search, sorting, pins and Trash. Minimal file manager app.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e7ebef;--ink:#172030;--mute:#647084;--glass:rgba(255,255,255,.42);--edge:rgba(255,255,255,.9);--card:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Outfit,system-ui,sans-serif;padding:24px 18px 100px;max-width:520px;margin:auto}
+h1{font-weight:300;font-size:34px;margin-bottom:28px}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 16px}
+.f{position:relative;aspect-ratio:1/.86;text-align:left;transition:transform .15s}
+.f:active{transform:scale(.96)}
+.art{position:absolute;inset:0 7% 25%;border-radius:18px;background:radial-gradient(circle at 20% 20%,var(--a),transparent 65%),radial-gradient(circle at 85% 70%,var(--b),transparent 70%),#26304a}
+.paper{position:absolute;left:16%;right:16%;top:12%;height:50%;border-radius:10px;background:var(--card);opacity:.92}
+.front{position:absolute;inset:27% 0 0;filter:drop-shadow(0 12px 14px rgba(10,20,40,.2))}
+.glass{position:absolute;inset:0;background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-radius:18px;clip-path:polygon(0 16%,2% 5%,7% 16%,48% 16%,60% 0,95% 0,100% 7%,100% 100%,0 100%);box-shadow:inset 0 0 0 1px var(--edge),inset 0 -30px 40px -20px var(--edge)}
+.t{position:absolute;left:14px;right:10px;bottom:12px}
+.t b{display:block;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.t small{color:var(--mute)}
+.pill{background:var(--ink);color:var(--bg);border-radius:18px;padding:14px 24px;font-weight:600}
+.main{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));white-space:nowrap}
+dialog{border:0;border-radius:24px;padding:20px;width:min(92vw,440px);max-height:80vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(8,12,22,.45);backdrop-filter:blur(6px)}
+input,textarea{width:100%;background:var(--bg);border-radius:14px;padding:12px;margin:12px 0}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center}
+li{list-style:none;display:flex;gap:8px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--bg);white-space:pre-wrap;overflow-wrap:anywhere}
+ul{padding:0}.q{color:var(--mute);padding:8px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.bar button,select{background:var(--card);color:var(--ink);border:0;border-radius:14px;padding:8px 12px;font:inherit}
+.bar .on{background:var(--ink);color:var(--bg)}
+#q{margin:0 0 10px;background:var(--card)}
+.it{position:relative;min-width:0}.it>.f{width:100%}
+.file{aspect-ratio:1/.86;width:100%;border-radius:18px;background:var(--card);overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:600}
+.file img{width:100%;height:100%;object-fit:cover}
+.nm{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;padding-top:6px}
+.sel{outline:3px solid #5b7cfa;outline-offset:4px;border-radius:18px}
+.more{position:absolute;right:0;top:0;background:var(--card);border-radius:12px;padding:2px 10px;z-index:2}
+.opt{display:block;width:100%;text-align:left;padding:13px 4px}
+dialog img,dialog video,dialog audio{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.main{display:flex;gap:8px}
+body{background:radial-gradient(circle at 1px 1px,#d5d9df 1px,transparent 0) 0 0/18px 18px,#eef0f3;min-height:100%}
+h1{font-weight:600;letter-spacing:-.02em}
+.file{box-shadow:0 12px 20px -8px rgba(10,20,40,.2)}
+.more{background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+</style></head><body>
+<h1 id="h">Your folders</h1>
+<input id="q" type="search" placeholder="Search by name">
+<div class="bar" id="bar"></div>
+<div id="grid"></div>
+<div class="main" id="foot"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="up" multiple hidden>
+<script>
+const $=i=>document.getElementById(i),C=[['#5ee7df','#7b6cf6'],['#ffc371','#ff5f8f'],['#a8e063','#1f8a9e'],['#8ec5ff','#e08bff']];
+let db,all=[],at=null,view='files',sort='date',picking=false,sel=new Set(),urls=[];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const get=id=>all.find(x=>x.id===id);
+const kids=p=>all.filter(x=>x.parent===p&&!x.trashed);
+const live=x=>!x.trashed&&(x.parent===null||(get(x.parent)&&live(get(x.parent))));
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function btn(x,fn,c){const b=el('button',c,x);b.onclick=fn;return b}
+function tx(fn){if(!db)return;try{const t=db.transaction('i','readwrite');fn(t.objectStore('i'));t.onerror=t.onabort=()=>alertBox('Could not save. Your phone may be out of space.')}catch(e){alertBox('Could not save this change.')}}
+const put=x=>tx(s=>s.put(x));
+function free(name,parent,id){const used=new Set(kids(parent).filter(x=>x.id!==id).map(x=>x.name.toLowerCase()));if(!used.has(name.toLowerCase()))return name;
+const d=name.lastIndexOf('.'),a=d>0&&get(id)?.type!=='folder'?name.slice(0,d):name,e=name.slice(a.length);let n=2;while(used.has((a+' ('+n+')'+e).toLowerCase()))n++;return a+' ('+n+')'+e}
+function make(o){const x={id:uid(),parent:at,date:Date.now(),size:0,type:'file',...o};x.name=free(x.name,x.parent,x.id);all.push(x);put(x);return x}
+function sheet(title,...n){const d=$('dlg');d.textContent='';d.append(el('h2','',title),...n,btn('Close',()=>d.close(),'q'));if(!d.open)d.showModal()}
+const shut=()=>$('dlg').close();
+function alertBox(m){sheet('Notice',el('p','q',m))}
+function ask(title,val,ok){const i=el('input'),m=el('p','q');i.value=val;i.maxLength=80;
+sheet(title,i,m,btn('Save',()=>{const v=i.value.trim();if(!v||/[\/\\:*?"<>|]/.test(v))return m.textContent='Enter a name without / \\ : * ? " < > |';shut();ok(v);draw()},'pill'));i.focus()}
+function inside(id,root){for(let x=get(id);x;x=get(x.parent))if(x.id===root)return true;return false}
+function move(list){const o=[null,...all.filter(f=>f.type==='folder'&&live(f)&&!list.some(x=>inside(f.id,x.id))).map(f=>f.id)];
+const path=id=>id?(get(id).parent?path(get(id).parent)+' / ':'')+get(id).name:'Home';
+sheet('Move to',...o.map(id=>btn(path(id),()=>{list.forEach(x=>{if(x.parent===id)return;x.name=free(x.name,id,x.id);x.parent=id;put(x)});done()},'opt')))}
+function done(){sel.clear();picking=false;shut();draw()}
+function trash(list){list.forEach(x=>{x.trashed=Date.now();put(x)});done()}
+function restore(x){const p=get(x.parent);if(!p||!live(p))x.parent=null;x.name=free(x.name,x.parent,x.id);delete x.trashed;put(x);done()}
+function wipe(list){const gone=all.filter(x=>list.some(r=>inside(x.id,r.id)));all=all.filter(x=>!gone.includes(x));tx(s=>gone.forEach(x=>s.delete(x.id)))}
+function confirmWipe(list){sheet('Delete forever?',el('p','q','This cannot be undone.'),btn('Delete forever',()=>{wipe(list);done()},'pill'))}
+function menu(x){if(x.trashed)return sheet(x.name,btn('Restore',()=>restore(x),'opt'),btn('Delete forever',()=>confirmWipe([x]),'opt'));
+sheet(x.name,btn('Rename',()=>ask('Rename',x.name,v=>{x.name=free(v,x.parent,x.id);put(x)}),'opt'),btn('Move',()=>move([x]),'opt'),btn(x.pin?'Unpin':'Pin',()=>{x.pin=!x.pin;put(x);done()},'opt'),btn('Move to Trash',()=>trash([x]),'opt'))}
+function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
+async function open(x){if(picking){sel.has(x.id)?sel.delete(x.id):sel.add(x.id);return draw()}
+if(x.trashed)return menu(x);
+if(x.type==='folder'){at=x.id;view='files';$('q').value='';return draw()}
+x.used=Date.now();put(x);const m=x.blob.type;let n;
+if(/^(image|video|audio)\//.test(m)){n=el(m.startsWith('image')?'img':m.split('/')[0]);n.src=url(x.blob);n.controls=true}
+else if(m.startsWith('text')||/\.(txt|md|csv|json)$/i.test(x.name))n=el('pre','',await x.blob.text());
+else n=el('p','q','No preview for this file type.');
+sheet(x.name,n)}
+function card(x){const w=el('div','it'),b=el('button',x.type==='folder'?'f':'file');
+if(x.type==='folder'){const a=el('div','art'),fr=el('div','front'),t=el('div','t'),n=kids(x.id).length,c=C[x.color||0];a.style.setProperty('--a',c[0]);a.style.setProperty('--b',c[1]);t.append(el('b','',x.name),el('small','',n+(n===1?' item':' items')));fr.append(el('div','glass'),t);b.append(a);if(n)b.append(el('div','paper'));b.append(fr)}
+else if(x.blob.type.startsWith('image')){const i=el('img');i.src=url(x.blob);i.alt='';b.append(i)}
+else b.textContent=(x.name.includes('.')?x.name.split('.').pop():'file').slice(0,5);
+b.onclick=()=>open(x);if(sel.has(x.id))b.classList.add('sel');w.append(b);
+if(x.type!=='folder')w.append(el('span','nm',x.name));
+if(!picking)w.append(btn('⋯',()=>menu(x),'more'));return w}
+function draw(){urls.forEach(URL.revokeObjectURL);urls=[];if(at&&!(get(at)&&live(get(at))))at=null;
+const q=$('q').value.trim().toLowerCase();
+let l=view==='trash'?all.filter(x=>x.trashed):view==='pinned'?all.filter(x=>x.pin&&live(x)):view==='recent'?all.filter(x=>x.type==='file'&&live(x)):q?all.filter(live):kids(at);
+l=l.filter(x=>x.name.toLowerCase().includes(q));
+const by={date:(a,b)=>b.date-a.date,size:(a,b)=>b.size-a.size,type:(a,b)=>(a.type==='folder'?'':a.name.split('.').pop()).localeCompare(b.type==='folder'?'':b.name.split('.').pop())};
+l.sort(view==='recent'?(a,b)=>(b.used||b.date)-(a.used||a.date):by[sort]);if(view==='recent')l=l.slice(0,20);
+$('h').textContent=view!=='files'?view[0].toUpperCase()+view.slice(1):at?get(at).name:'Your folders';
+const bar=$('bar');bar.textContent='';
+if(at&&view==='files')bar.append(btn('Back',()=>{at=get(at).parent;done()}));
+['files','pinned','recent','trash'].forEach(v=>bar.append(btn(v[0].toUpperCase()+v.slice(1),()=>{view=v;done()},v===view?'on':'')));
+const s=el('select');[['date','Newest'],['size','Largest'],['type','Type']].forEach(o=>s.add(new Option(o[1],o[0],false,o[0]===sort)));s.onchange=()=>{sort=s.value;draw()};bar.append(s);
+if(view!=='trash')bar.append(btn(picking?'Cancel':'Select',()=>{picking=!picking;sel.clear();draw()}));
+const g=$('grid');g.textContent='';if(!l.length)g.append(el('p','q',q?'No matches.':'Nothing here yet.'));l.forEach(x=>g.append(card(x)));
+const f=$('foot'),pick=[...sel].map(get);f.textContent='';
+if(picking)f.append(btn('Move '+sel.size,()=>sel.size&&move(pick),'pill'),btn('Trash '+sel.size,()=>sel.size&&trash(pick),'pill'));
+else if(view==='files')f.append(btn('New folder',()=>ask('New folder','',v=>make({name:v,type:'folder',color:all.length%4})),'pill'),btn('Add files',()=>$('up').click(),'pill'));
+else if(view==='trash'&&l.length)f.append(btn('Empty Trash',()=>confirmWipe(all.filter(x=>x.trashed)),'pill'))}
+$('q').oninput=draw;
+$('up').onchange=e=>{for(const b of e.target.files)make({name:b.name.replace(/[\/\\:*?"<>|]/g,'-'),blob:b,size:b.size});e.target.value='';draw()};
+function seed(){let old=[{n:'Ideas',c:0,i:[]},{n:'Work',c:1,i:[]},{n:'Personal',c:2,i:[]}];try{const s=JSON.parse(localStorage.getItem('gf'));if(Array.isArray(s))old=s}catch(e){}
+old.forEach(f=>{const d=make({name:f.n,type:'folder',color:f.c,parent:null});f.i.forEach(t=>{const b=new Blob([t],{type:'text/plain'});make({name:'Note.txt',parent:d.id,blob:b,size:b.size})})});put({id:'meta'})}
+function fail(){db=null;seed();draw();alertBox('Storage is unavailable, so changes will not be kept.')}
+try{const r=indexedDB.open('glassfolders',1);r.onupgradeneeded=()=>r.result.createObjectStore('i',{keyPath:'id'});r.onerror=fail;
+r.onsuccess=()=>{db=r.result;const g=db.transaction('i').objectStore('i').getAll();g.onerror=fail;g.onsuccess=()=>{all=g.result.filter(x=>x.id!=='meta');if(!g.result.length)seed();wipe(all.filter(x=>x.trashed&&Date.now()-x.trashed>2592e6));draw()}}}catch(e){fail()}
+</script></body></html>
